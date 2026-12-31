@@ -29,6 +29,16 @@
     </div>
 
     <!--
+      Only shown when there is a newer version of the app; see "new version" in app.js.
+      It opens in a new tab: leaving this page would stop the app. "noreferrer" keeps our
+      address out of the request.
+    -->
+    <p id="update" role="status" hidden>
+      <span></span>
+      <a target="_blank" rel="noopener noreferrer">Get the new version</a>
+    </p>
+
+    <!--
       STEP 1: the link. type="text" and not "url", because the browser would
       refuse links without https:// that server/links.js accepts. "inputmode"
       still gives phones the keyboard for web addresses.

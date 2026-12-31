@@ -110,6 +110,22 @@ button.link {
 }
 
 /*
+ * NOTICE ABOUT A NEW VERSION. Clearly visible, but calmer than the buttons, since it isn't
+ * what the user came for. On narrow screens, the link moves to a line of its own.
+ */
+#update {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0 0 24px;
+  padding: 10px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--panel);
+}
+#update a { color: var(--accent); font-weight: 600; }
+
+/*
  * THE LINK BOX. "min-width: 0" lets the input shrink on narrow screens; flex items
  * otherwise refuse to become smaller than their contents.
  */

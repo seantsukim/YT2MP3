@@ -11,6 +11,7 @@
 //   GET    /api/health                "yes, this is the app"
 //   GET    /api/presence/:id          a page holds this open while it exists
 //   POST   /api/presence/:id/:state   a page is hidden, visible or leaving
+//   GET    /api/update                is there a newer version of the app?
 //   POST   /api/info                  what does this link point at?
 //   POST   /api/jobs                  start converting
 //   GET    /api/jobs/:job/events      live progress
@@ -29,9 +30,11 @@ import { ROOT } from './binaries.js';
 import { guard } from './guard.js';
 import { publicItem } from './jobs.js';
 import { isVideoId, parseLink } from './links.js';
+// Imported under another name, because createApp has a parameter called checkForUpdate.
+import { DOWNLOAD_PAGE, VERSION, checkForUpdate as askGitHub } from './updates.js';
 import { MAX_PLAYLIST, QUALITIES, fetchPlaylist, fetchVideo } from './ytdlp.js';
 
-// How long a looked-up link is remembered, in milliseconds.
+// How long a looked-up link, or the newest version of the app, is remembered, in milliseconds.
 const CACHE_MS = 10 * 60 * 1000;
 
 /**
@@ -47,9 +50,16 @@ const CACHE_MS = 10 * 60 * 1000;
  *   regardless.
  * @param {object} [parts.lookup] fetchVideo and fetchPlaylist. Replaceable for
  *   tests.
+ * @param {() => Promise<string|null>} [parts.checkForUpdate] See updates.js.
+ *   Replaceable for tests.
  * @returns {import('express').Express}
  */
-export function createApp({ queue, presence = null, lookup = { fetchVideo, fetchPlaylist } }) {
+export function createApp({
+  queue,
+  presence = null,
+  lookup = { fetchVideo, fetchPlaylist },
+  checkForUpdate = askGitHub,
+}) {
   const app = express();
   // Don't announce in every answer which software is used.
   app.disable('x-powered-by');
@@ -117,6 +127,13 @@ export function createApp({ queue, presence = null, lookup = { fetchVideo, fetch
     }
     return cache.get(key).value;
   }
+
+  // Is there a newer version? "newer" is a version such as "1.2.0", or null. The answer is
+  // remembered like a link, so reloading the page doesn't ask GitHub each time.
+  app.get('/api/update', async (req, res) => {
+    const newer = await cached('update', checkForUpdate);
+    res.json({ current: VERSION, newer, url: DOWNLOAD_PAGE });
+  });
 
   // POST /api/info with { url, scope }: what does this link point at?
   //

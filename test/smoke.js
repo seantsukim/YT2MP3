@@ -118,6 +118,10 @@ await until('the app starts', 240, async () => {
 });
 assert.match((await request('/')).body, /<title>YouTube to MP3/);
 console.log('ok  the page is served');
+// Whether there IS a newer version depends on GitHub, so only check that the question
+// works, and that the app knows its own version, which it reads from package.json.
+assert.match(JSON.parse((await request('/api/update')).body).current, /^\d+\.\d+\.\d+$/);
+console.log('ok  the check for a new version works');
 
 // ---------- 3: other websites ----------
 

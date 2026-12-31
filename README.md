@@ -28,6 +28,8 @@ The app opens in your browser. Close the browser page and it stops. If a ZIP is 
 
 **Security warnings.** The app isn't signed by a registered developer, so your system may warn you the first time. On Windows choose **More info → Run anyway**. On a Mac, go to **System Settings → Privacy & Security** and choose **Open Anyway**. If the Mac app of the source version then says it can't find its folder, open `Start on Mac.command` once.
 
+**New versions.** When there is a new version of the app, the page says so and links to it. Nothing is installed without you. For this, the app asks GitHub for the latest version number when the page opens. It sends nothing about you or your videos.
+
 ### Desktop shortcut
 
 - **Windows:** the first start makes `YT2MP3 shortcut`, which you can move anywhere.
@@ -89,6 +91,7 @@ launcher ──> scripts/launch.js ──> server/start.js ──> server/app.js
                  │                                         │                (browser)
                  ├─ setup.js ──> tools.js                  ├─ guard.js     refuses other websites
                  └─ shortcuts.js                           ├─ links.js     reads links
+                                                           ├─ updates.js   looks for a new version
                                                            ├─ jobs.js      queue ──> ytdlp.js ──> yt-dlp, ffmpeg
                                                            └─ presence.js  stops with the page
 ```
@@ -108,6 +111,7 @@ Good files to read first: `server/app.js` (the API), then `server/jobs.js`, then
 | The version of Node | `scripts/node-version.txt` |
 | The version of ffmpeg | `scripts/tools.js` |
 | Who may use the server | `server/guard.js` |
+| Where new versions are announced from | `REPOSITORY` in `server/updates.js` |
 | What a package contains | `scripts/package.js` |
 | Where files are stored | `server/binaries.js` |
 | The icon | `assets/` and `YT2MP3.app/Contents/Resources/icon.icns`, then run `launchers/build.sh` |
@@ -133,7 +137,7 @@ JSON files can't contain comments, so here is what `package.json` defines:
 
 GitHub then builds each package on its own kind of computer, starts it there, and publishes all six only if everything works. See `.github/workflows/build.yml`.
 
-Packages don't update their Node, ffmpeg or libraries. So when one of those gets a security fix, publish a new version.
+Packages don't update their Node, ffmpeg or libraries. So when one of those gets a security fix, publish a new version. The page then tells everyone who uses an older one.
 
 ## Tests
 

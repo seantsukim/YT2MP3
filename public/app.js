@@ -505,6 +505,28 @@ $('#home').addEventListener('click', () => {
   $('#url').focus();
 });
 
+// ---------- new version ----------
+
+/**
+ * Shows a notice if there is a newer version of the app. The reasons for having it, and
+ * for not updating automatically, are in server/updates.js.
+ *
+ * Nothing waits for this, so the page can be used right away. If anything goes wrong there
+ * is simply no notice, because it has nothing to do with what the user came for.
+ */
+async function showUpdate() {
+  try {
+    const { current, newer, url } = await (await fetch('/api/update')).json();
+    if (!newer) return;
+    $('#update span').textContent = `Version ${newer} is available. You have ${current}.`;
+    $('#update a').href = url;
+    $('#update').hidden = false;
+  } catch {
+    // No notice.
+  }
+}
+showUpdate();
+
 // ---------- stopping with the page ----------
 
 // PRESENCE: when the app was started by a launcher, the server runs for as long as
