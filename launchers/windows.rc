@@ -1,1 +1,7 @@
+/*
+ * windows.rc: gives YT2MP3.exe its picture. This is a Windows "resource script",
+ * which build.sh compiles into the program. Windows Explorer shows the first ICON
+ * of an .exe, so nothing in windows.c has to refer to it.
+ */
+
 1 ICON "../assets/icon.ico"

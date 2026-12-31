@@ -1,3 +1,28 @@
+/*
+ * style.css: how the page looks.
+ *
+ * Conventions:
+ * - Colours are only defined at the top, as variables. Use those everywhere else,
+ *   so that light and dark mode both keep working.
+ * - Ids (#items) are for single parts of the page, classes (.primary) for things
+ *   that are used more than once.
+ * - The order follows the page from top to bottom, after some general rules.
+ */
+
+/*
+ * The colours. light-dark(a, b) uses the first in light mode and the second in
+ * dark mode, following the setting of the computer. "color-scheme" does the same
+ * for things that the browser draws, such as checkboxes and scroll bars.
+ *
+ *   --bg         page background
+ *   --panel      background of buttons and inputs
+ *   --text       normal text
+ *   --muted      less important text
+ *   --line       borders and dividers
+ *   --accent     the green for main buttons and links
+ *   --on-accent  text on top of the accent colour
+ *   --error      error messages
+ */
 :root {
   color-scheme: light dark;
   --bg: light-dark(#eef2f1, #101716);
@@ -10,7 +35,15 @@
   --error: light-dark(#a8291c, #ff9a8c);
 }
 
+/*
+ * Widths include padding and borders, which makes sizes much easier to reason
+ * about.
+ */
 * { box-sizing: border-box; }
+/*
+ * "hidden" is how app.js hides things. Rules like "display: flex" below would undo
+ * it, so it has to win from everything. This is the only place for !important.
+ */
 [hidden] { display: none !important; }
 
 body {
@@ -20,10 +53,18 @@ body {
   font: 16px/1.45 system-ui, sans-serif;
 }
 
+/*
+ * A single centred column. clamp(min, preferred, max) makes the space at the top
+ * grow with the height of the window, within limits.
+ */
 main { max-width: 720px; margin: 0 auto; padding: clamp(24px, 8vh, 80px) 16px 64px; }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
 h1 { margin: 0; font-size: 2rem; line-height: 1.15; letter-spacing: -0.02em; }
 
+/*
+ * BUTTONS AND INPUTS. 44px is the generally advised minimum height for touch
+ * screens. The class "button" makes a link look like a button.
+ */
 button, .button, input[type="text"] {
   min-height: 44px;
   border: 1px solid var(--line);
@@ -43,12 +84,21 @@ button, .button {
   cursor: pointer;
 }
 button:hover, .button:hover { border-color: var(--accent); }
+/* The most important action on the screen. Ideally only one is visible at a time. */
 .primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .primary:hover { filter: brightness(1.08); }
 button:disabled { opacity: 0.55; cursor: default; filter: none; }
+/*
+ * A clear outline for people who use the keyboard. "focus-visible" leaves it out
+ * for mouse clicks. Don't remove this without replacing it.
+ */
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 
+/*
+ * A button that looks like a link, because it does something instead of going
+ * somewhere.
+ */
 button.link {
   min-height: 0;
   padding: 4px 0;
@@ -59,21 +109,34 @@ button.link {
   text-underline-offset: 3px;
 }
 
+/*
+ * THE LINK BOX. "min-width: 0" lets the input shrink on narrow screens; flex items
+ * otherwise refuse to become smaller than their contents.
+ */
 #link-form label { display: block; margin-bottom: 6px; font-weight: 600; }
 .link-row { display: flex; gap: 8px; }
 .link-row input { flex: 1; min-width: 0; padding: 0 14px; }
 
+/* STATUS LINE under the link box. */
 #message { margin: 16px 0 0; color: var(--muted); }
 #message.error { color: var(--error); }
 
+/* "THE APP HAS STOPPED", which then is the only thing on the page. */
 #stopped { max-width: 720px; margin: 0 auto; padding: 20vh 16px; }
 #stopped h2 { margin: 0 0 8px; }
 #stopped p { margin: 0; color: var(--muted); }
 
+/* RESULT: heading and summary. "overflow-wrap" breaks very long words in titles. */
 #result { margin-top: 40px; }
 #result h2 { margin: 0; font-size: 1.3rem; line-height: 1.3; overflow-wrap: anywhere; }
 #result-meta { margin: 4px 0 0; color: var(--muted); }
 
+/*
+ * QUALITY BUTTONS. First remove the browser's own fieldset border. Each choice is
+ * a label with a real radio button and a text. The radio button is invisible but
+ * lies on top of the text, so it still takes the clicks and the keyboard focus. "+
+ * span" styles the text according to the state of the radio button before it.
+ */
 fieldset { margin: 24px 0 0; padding: 0; border: 0; min-width: 0; }
 legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
 .segments { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -92,18 +155,27 @@ legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
 fieldset:disabled { opacity: 0.55; }
 #quality-note { margin: 8px 0 0; color: var(--muted); font-size: 0.9rem; }
 
+/* MAIN BUTTONS. "margin-left: auto" pushes "Select all" to the right. */
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 24px 0 16px; }
 #select-all-label { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-left: auto; }
 
+/*
+ * LIST OF VIDEOS: checkbox, picture, text and Save button next to each other. The
+ * text column takes the remaining space. Long titles end in "..." on wide screens.
+ * "tabular-nums" gives all digits the same width, so that percentages don't
+ * wobble.
+ */
 #items { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
 #items li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 #items img { flex: none; border-radius: 4px; object-fit: cover; background: var(--line); }
 .text { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .sub { color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+/* showItem() in app.js puts the status of the video on its row as a class. */
 .failed .sub { color: var(--error); }
 progress { width: 100%; height: 6px; accent-color: var(--accent); }
 
+/* PHONES: smaller pictures, and titles of up to two lines instead of one. */
 @media (max-width: 480px) {
   #items img { width: 72px; height: 41px; }
   .title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }

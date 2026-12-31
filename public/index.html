@@ -1,19 +1,38 @@
 <!doctype html>
+<!--
+  index.html: the structure of the page.
+
+  What you see here is mostly empty on purpose. app.js fills in the texts and
+  shows or hides parts with the "hidden" attribute; style.css decides how it
+  looks. app.js finds elements by their id, so if you rename an id, search for it
+  in both files.
+-->
+
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>YouTube to MP3</title>
+  <!--
+    The icon in the browser tab, a music note. It is written right here as an SVG
+    image, so no separate file has to be loaded. (%23 is an escaped # character.)
+  -->
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230b6b57'/><path d='M12 23V9l11-2v14' fill='none' stroke='white' stroke-width='2.5'/><circle cx='9.5' cy='23' r='3' fill='white'/><circle cx='20.5' cy='21' r='3' fill='white'/></svg>">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <!-- Everything visible, as long as the app is running. -->
   <main>
     <div class="top">
       <h1>YouTube to MP3</h1>
       <button id="home" type="button">Home</button>
     </div>
 
+    <!--
+      STEP 1: the link. type="text" and not "url", because the browser would
+      refuse links without https:// that server/links.js accepts. "inputmode"
+      still gives phones the keyboard for web addresses.
+    -->
     <form id="link-form">
       <label for="url">Video or playlist link</label>
       <div class="link-row">
@@ -23,21 +42,38 @@
       </div>
     </form>
 
+    <!--
+      Status and errors; see message() in app.js. role="status" makes screen
+      readers read out changes.
+    -->
     <p id="message" role="status" hidden></p>
 
+    <!--
+      STEP 2: the result. Hidden until a link has been looked up; see
+      renderResult().
+    -->
     <section id="result" aria-labelledby="result-title" hidden>
       <header>
         <h2 id="result-title"></h2>
         <p id="result-meta"></p>
+        <!-- Only shown for a link that contains both a video and a playlist. -->
         <button id="switch-scope" type="button" class="link" hidden></button>
       </header>
 
+      <!--
+        The quality buttons are added by app.js. Disabling a fieldset disables
+        everything in it.
+      -->
       <fieldset id="quality">
         <legend>MP3 quality</legend>
         <div class="segments"></div>
         <p id="quality-note"></p>
       </fieldset>
 
+      <!--
+        Never all visible at once: setMode() and finish() in app.js decide which
+        ones are. The ZIP button is a link, because it really leads to a file.
+      -->
       <div class="actions">
         <button id="download" type="button" class="primary"></button>
         <button id="cancel" type="button" hidden>Cancel</button>
@@ -46,15 +82,26 @@
         <label id="select-all-label"><input id="select-all" type="checkbox" checked> Select all</label>
       </div>
 
+      <!-- One entry per video, copied from the template further down. -->
       <ol id="items"></ol>
     </section>
   </main>
 
+  <!--
+    Takes the place of everything above when the server has stopped; see
+    presence.onerror in app.js.
+  -->
   <div id="stopped" role="alert" hidden>
     <h2>The app has stopped</h2>
     <p>You can close this page. To use it again, open the app the way you did before.</p>
   </div>
 
+  <!--
+    The pattern for one row in the list. Browsers don't show the contents of a
+    template; renderResult() copies it for each video. The empty alt text is right
+    here: the title next to the picture already says what it is. "no-referrer"
+    keeps our address out of the requests for the pictures.
+  -->
   <template id="item-template">
     <li>
       <input type="checkbox" checked>
@@ -68,6 +115,10 @@
     </li>
   </template>
 
+  <!--
+    A module script runs after the whole page has been read, so app.js can rely on
+    every element being there.
+  -->
   <script type="module" src="app.js"></script>
 </body>
 </html>

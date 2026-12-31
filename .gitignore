@@ -1,6 +1,13 @@
+# What git should leave alone: everything that is downloaded or made on the user's
+# own computer, and can be made again.
+
+# JavaScript libraries, installed from package-lock.json.
 node_modules/
+# Node, yt-dlp and ffmpeg for this computer; see server/binaries.js.
 runtime/
+# Temporary files of running jobs; see server/start.js.
 downloads/
+# Shortcuts, which contain paths of this computer; see scripts/shortcuts.js.
 YT2MP3 shortcut.lnk
 YT2MP3.desktop
 YT2MP3.app/Contents/Resources/folder.txt

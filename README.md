@@ -38,7 +38,7 @@ Each system has its own folder in `runtime/`, so you can copy the whole folder t
 
 ### For developers
 
-With your own Node.js 22 or newer, `npm install` and `npm start` also work. Started that way, the app runs until you press Ctrl+C. `launchers/build.sh` rebuilds `YT2MP3.exe`.
+With your own Node.js 22 or newer, `npm install` and `npm start` also work. Started that way, the app runs until you press Ctrl+C. See the [developer guide](#developer-guide) below.
 
 ## Good to know
 
@@ -59,6 +59,48 @@ With your own Node.js 22 or newer, `npm install` and `npm start` also work. Star
 | --- | --- | --- |
 | `PORT` | `3000` | Port to listen on |
 | `HOST` | `127.0.0.1` | Set to `0.0.0.0` to allow other devices. There is no login, so only do this on a network you trust. |
+
+## Developer guide
+
+Every source file starts with a comment that explains its job and the reasons behind its design. This section shows how they fit together.
+
+```
+launcher ──> scripts/launch.js ──> server/start.js ──> server/app.js <──> public/app.js
+                 │                                         │                (browser)
+                 └─ setup.js, shortcuts.js                 ├─ links.js     reads links
+                                                           ├─ jobs.js      queue ──> ytdlp.js ──> yt-dlp, ffmpeg
+                                                           └─ presence.js  stops with the page
+```
+
+Good files to read first: `server/app.js` (the API), then `server/jobs.js`, then `server/ytdlp.js`.
+
+| I want to change... | Look at |
+| --- | --- |
+| Tags, cover art or audio format | `downloadArgs()` in `server/ytdlp.js` |
+| The choice of qualities | `QUALITIES` in both `server/ytdlp.js` and `public/app.js` |
+| Which links are accepted | `server/links.js` |
+| Error messages | `friendlyError()` in `server/ytdlp.js` |
+| How many downloads run at once | `concurrency` in `server/jobs.js` |
+| How long files are kept | `ttlMs` in `server/jobs.js` |
+| How soon the app stops after closing the page | `server/presence.js` |
+| How the page looks | `public/style.css`, starting with the colours at the top |
+| The version of Node | `scripts/launch.sh` and `Start on Windows.bat` |
+| The version of ffmpeg | `scripts/setup.js` |
+| The icon | `assets/` and `YT2MP3.app/Contents/Resources/icon.icns`, then run `launchers/build.sh` |
+
+JSON files can't contain comments, so here is what `package.json` defines:
+
+| Command | What it does |
+| --- | --- |
+| `npm install` | Installs the two libraries, `express` (web server) and `yazl` (ZIP files), then runs `scripts/setup.js` (`postinstall`) |
+| `npm start` | Runs `scripts/setup.js` (`prestart`), then the server |
+| `npm test` | Runs the offline tests |
+| `npm run test:youtube` | Tests against the real YouTube |
+| `npm run update-ytdlp` | Looks for a new yt-dlp now |
+
+`"type": "module"` makes Node treat every `.js` file as an ES module (`import` instead of `require`).
+
+Two known issues are marked `KNOWN ISSUE` in the code, each with its cause and a suggested fix.
 
 ## Tests
 

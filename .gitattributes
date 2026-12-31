@@ -1,8 +1,17 @@
+# How git treats line endings. Windows ends lines with CR LF, other systems with
+# LF. Git normally adapts text files to each computer, but some files only work
+# with one kind, whichever system they were downloaded on.
+
+# By default, let git work out by itself which files are text.
 * text=auto
+# Windows can misread batch files that don't have CR LF.
 *.bat text eol=crlf
+# Shell scripts fail with confusing errors if they contain CR.
 *.command text eol=lf
 *.sh text eol=lf
+# Never touch these; changing a single byte would break them.
 *.exe binary
 *.ico binary
 *.icns binary
+# Also a shell script, but without an ending that would show it.
 YT2MP3.app/Contents/MacOS/launch text eol=lf

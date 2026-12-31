@@ -1,13 +1,28 @@
 #!/bin/bash
-# Opens "Start on Mac.command" from the folder this app belongs to.
+# The program inside YT2MP3.app: opens "Start on Mac.command" in the Terminal.
+#
+# A macOS "app" is just a folder with a fixed layout. Info.plist describes it,
+# Resources holds the icon, and this script is what runs on a double-click. It
+# exists to give the app an icon; the real work is in scripts/launch.sh.
+
+# This script is in YT2MP3.app/Contents/MacOS. One level up is Contents; two more
+# levels up is the folder that contains the app, which is normally the project
+# folder.
 contents="$(cd "$(dirname "$0")/.." && pwd)"
 folder="$(cd "$contents/../.." && pwd)"
-# When copied to the desktop, or when macOS runs a downloaded app from a
-# temporary place, the folder recorded by the first start is used instead.
+# But the app may be somewhere else, in two cases: the user copied it to the
+# desktop, or it was downloaded, and macOS runs it from a temporary place as a
+# precaution. The first start stored the real folder in folder.txt (see
+# scripts/shortcuts.js), so use that instead.
 if [ ! -f "$folder/Start on Mac.command" ] && [ -f "$contents/Resources/folder.txt" ]; then
   folder="$(cat "$contents/Resources/folder.txt")"
 fi
+# Open it in the Terminal, so that there is a window with messages that can be
+# closed to stop the app. "exec" ends this script here, so the lines below only
+# run if the folder wasn't found.
 if [ -f "$folder/Start on Mac.command" ]; then
   exec open -a Terminal "$folder/Start on Mac.command"
 fi
+# We don't know where the project is. A script in an app has no window to print
+# to, so show a message box and explain how to fix it.
 osascript -e 'display alert "YT2MP3 can’t find its folder" message "Open the YT2MP3 folder and double-click “Start on Mac.command” once. After that, this icon works."'
