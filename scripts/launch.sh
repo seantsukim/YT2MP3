@@ -61,6 +61,8 @@ if [ ! -x "$node/bin/node" ]; then
   # "$$" is the ID of this process, so that two launchers that were started together
   # don't get in each other's way.
   tmp="$home/node-download-$$"
+  # Clean up whenever this script ends, also after a problem or Ctrl+C.
+  trap 'rm -rf "$tmp"' EXIT
   rm -rf "$tmp"
   mkdir -p "$tmp" || stop "Can't write to this folder. Move it somewhere you own, such as Documents."
   url="https://nodejs.org/dist/$version/node-$version-$system.tar.gz"

@@ -39,6 +39,7 @@ rem Look up two values in node-version.txt. 'for /f' goes through the lines of a
 rem puts the first two words of each in the variables a and b. 'eol' is the character
 rem that marks a line as a comment. Clear the variables first, in case the user happens
 rem to have some with the same names.
+set "TMP_DIR="
 set "NODE_VERSION="
 set "SHA="
 for /f "eol=# tokens=1,2" %%a in (scripts\node-version.txt) do if "%%a"=="version" set "NODE_VERSION=%%b"
@@ -104,6 +105,8 @@ goto failed
 :damaged
 echo The setup didn't finish. Try again, and check that the disk isn't full.
 :failed
+rem Remove a half-finished download.
+if defined TMP_DIR if exist "%TMP_DIR%" rmdir /s /q "%TMP_DIR%"
 echo.
 pause
 exit /b 1

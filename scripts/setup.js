@@ -135,12 +135,29 @@ async function removeOldNodes() {
   }
 }
 
+/**
+ * Deletes what is left of downloads that were cut off, for example by a power failure.
+ * They have unique names, so nothing would ever overwrite them. Anything less than a day
+ * old is left alone, because another launcher may be working on it at this moment.
+ */
+async function removeUnfinished() {
+  for (const name of await readdir(STATE_DIR)) {
+    if (!/^node-download|\.part$/.test(name)) continue;
+    const file = path.join(STATE_DIR, name);
+    const info = await stat(file).catch(() => null);
+    if (info && Date.now() - info.mtimeMs > DAY_MS) {
+      await rm(file, { recursive: true, force: true }).catch(() => {});
+    }
+  }
+}
+
 // The main program. Exit code 1 tells launch.js or npm that the app cannot start.
 try {
   await mkdir(STATE_DIR, { recursive: true });
   await ensureYtdlp();
   await ensureFfmpeg();
   await removeOldNodes();
+  await removeUnfinished();
 } catch (err) {
   console.error(`Setup failed: ${reason(err)}`);
   process.exit(1);

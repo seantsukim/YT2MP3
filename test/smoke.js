@@ -138,7 +138,14 @@ await until('the launcher ends without an error', 20, () => exitCode === 0);
 
 // ---------- 6: tools and shortcut ----------
 
-const runtime = path.join(project, 'runtime', `${process.platform}-${process.arch}`);
+const system = `${process.platform}-${process.arch}`;
+const runtime = path.join(project, 'runtime', system);
+if (isArchive) {
+  // If the launcher mistakes the kind of computer, it downloads another set of tools. The
+  // app would then still work, but the package wouldn't be complete.
+  assert.deepEqual(await readdir(path.join(project, 'runtime')), [system]);
+  console.log('ok  the package used its own tools');
+}
 const exe = WINDOWS ? '.exe' : '';
 console.log(`ok  yt-dlp ${run(path.join(runtime, `yt-dlp${exe}`), ['--version']).trim()}`);
 console.log(`ok  ${run(path.join(runtime, `ffmpeg${exe}`), ['-version']).split('\n')[0].trim()}`);
