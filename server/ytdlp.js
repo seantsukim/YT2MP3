@@ -23,7 +23,7 @@
 
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import { writeFile } from 'node:fs/promises';
+import { stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { FFMPEG_PATH, UPDATE_FLAG, YTDLP_PATH } from './binaries.js';
 import { playlistUrl, videoUrl } from './links.js';
@@ -86,7 +86,8 @@ const COMMON = [
  * @param {object} [options]
  * @param {AbortSignal} [options.signal] Cancels the run when it is aborted.
  * @param {(line: string) => void} [options.onLine] Called for each line of output
- *   as it appears. When given, the output is NOT collected as well.
+ *   as it appears. When given, the output is NOT collected as well. It also gets the
+ *   lines on stderr that start with "@"; see below.
  * @returns {Promise<string>} Everything yt-dlp printed, or '' when onLine was
  *   used.
  * @throws {Error} With a message that is suitable for showing to the user.
@@ -150,9 +151,17 @@ function run(args, { signal, onLine } = {}) {
     // JSON document.
     if (onLine) createInterface({ input: child.stdout }).on('line', onLine);
     else child.stdout.on('data', (s) => { out += s; });
+    // Our own "@C" lines about converting arrive on stderr, unlike the other "@" lines.
+    // That is how yt-dlp works: with --print, it keeps stdout for results and sends its
+    // messages to stderr. So sort them out here: lines with an "@" are news for onLine,
+    // and everything else is a real error message.
+    //
     // Keep only the last 8000 characters of errors. The useful part comes at the
     // end, and this way a very chatty failure cannot use up memory.
-    child.stderr.on('data', (s) => { err = (err + s).slice(-8000); });
+    createInterface({ input: child.stderr }).on('line', (line) => {
+      if (onLine && line.startsWith('@')) onLine(line);
+      else err = `${err}${line}\n`.slice(-8000);
+    });
 
     // "error" means that the program could not be started at all, for example
     // because the file is missing or was quarantined by a virus scanner.
@@ -375,13 +384,17 @@ export function downloadArgs(source, { dir, name, quality }) {
     // onLine in downloadMp3() reads:
     //
     //   @P <bytes so far> <total bytes>    downloading
-    //   @C                                 converting and tagging
+    //   @C started <step> <seconds>        a step after downloading begins...
+    //   @C finished <step> <seconds>       ...and ends
     //   @D <JSON>                          finished, with the final details
+    //
+    // The steps are called ExtractAudio (converting), Metadata, EmbedThumbnail and so on,
+    // and <seconds> is the length of the video.
     //
     // This is much sturdier than picking apart yt-dlp's normal messages, which are
     // meant for people and can change in any version.
     '--progress-template', 'download:@P %(progress.downloaded_bytes)s %(progress.total_bytes,progress.total_bytes_estimate)s',
-    '--progress-template', 'postprocess:@C',
+    '--progress-template', 'postprocess:@C %(progress.status)s %(progress.postprocessor)s %(info.duration)s',
     // "after_move" is the very last stage, when the file is complete and in place.
     // The final "j" formats the three listed fields as JSON.
     '--print', 'after_move:@D %(.{title,channel,uploader})j',
@@ -400,7 +413,8 @@ export function downloadArgs(source, { dir, name, quality }) {
  * @param {AbortSignal} [options.signal] Cancels the download.
  * @param {(status: 'downloading'|'converting', fraction: number) => void}
  *   [options.onProgress] Called often while working. The fraction runs from 0 to
- *   1.
+ *   1. For 'converting', 0 can also mean that it isn't known, and 1 means that only
+ *   the tags and the cover are left to do.
  * @returns {Promise<{file: string, title: string, channel: string}>} Where the
  *   file is, and the details taken from YouTube itself (not from the browser,
  *   which could send anything).
@@ -410,6 +424,36 @@ export async function downloadMp3(source, { dir, name, quality, signal, onProgre
   // Filled in when the "@D" line arrives. If it is still empty at the end,
   // something went wrong.
   let done;
+  const file = path.join(dir, `${name}.mp3`);
+
+  // PROGRESS OF CONVERTING. This matters for long videos: three hours of audio download
+  // in seconds but take minutes to convert, and without news the app looks stuck.
+  //
+  // yt-dlp doesn't tell how far ffmpeg is. But the MP3 has a constant bitrate, so its
+  // final size is known beforehand: seconds x kilobits per second x 1000 / 8 bytes. So
+  // look twice a second how big the file already is.
+  let timer = null; // not null while we are measuring
+  function startMeasuring(seconds) {
+    const expected = seconds * Number(quality) * 125;
+    // The length is unknown ("NA" becomes NaN), so there is nothing to compare with.
+    if (!(expected > 0)) return;
+    timer = setInterval(async () => {
+      // There is no file yet in the first moments.
+      const info = await stat(file).catch(() => null);
+      // Look at the timer again: measuring may have stopped while we waited for stat().
+      // Late news would turn a finished video back into "converting". And stay below 1,
+      // because the size is an estimate and 1 has a meaning of its own.
+      if (timer && info) onProgress?.('converting', Math.min(info.size / expected, 0.99));
+    }, 500);
+  }
+  function stopMeasuring() {
+    clearInterval(timer);
+    timer = null;
+  }
+
+  // Set when converting begins. The news comes through two channels (see run), so the
+  // last "@P" can arrive after that. It must not turn the status back.
+  let converting = false;
   await run(downloadArgs(source, { dir, name, quality }), {
     signal,
     onLine(line) {
@@ -418,19 +462,34 @@ export async function downloadMp3(source, { dir, name, quality, signal, onProgre
       // progress is then reported as 0. The total can also be an estimate, so
       // never go above 1.
       if (line.startsWith('@P ')) {
+        if (converting) return;
         const [, got, total] = line.split(' ').map(Number);
         onProgress?.('downloading', total > 0 ? Math.min(got / total, 1) : 0);
-      } else if (line.startsWith('@C')) onProgress?.('converting', 1);
+      } else if (line.startsWith('@C ')) {
+        // Only this step counts. Others are over in a moment, and some of them, such as
+        // preparing the cover, even happen before the download.
+        const [, state, step, seconds] = line.split(' ');
+        if (step !== 'ExtractAudio') return;
+        converting = true;
+        if (state === 'started') {
+          onProgress?.('converting', 0);
+          startMeasuring(Number(seconds));
+        } else {
+          stopMeasuring();
+          onProgress?.('converting', 1);
+        }
+      }
       // Everything after the three characters "@D " is JSON. All other lines are
       // ignored.
       else if (line.startsWith('@D ')) done = JSON.parse(line.slice(3));
     },
-  });
+  // Also after a failure or Cancel, or the timer would go on forever.
+  }).finally(stopMeasuring);
   // Exit code 0 without a "@D" line should not happen. If it ever does, report it
   // here rather than hand out the path of a file that may not exist.
   if (!done) throw new Error('The download finished without producing a file.');
   return {
-    file: path.join(dir, `${name}.mp3`),
+    file,
     title: done.title,
     channel: done.channel || done.uploader || '',
   };

@@ -30,6 +30,8 @@ import { inspectMp3 } from './helpers.js';
 // Three made-up videos. The third deliberately has no description, so it always
 // fails.
 const IDS = ['aaaaaaaaaaa', 'bbbbbbbbbbb', 'ccccccccccc'];
+// A longer one of five minutes, so that converting takes long enough to follow it.
+const LONG = 'ddddddddddd';
 
 // An accent, a colon and an ampersand, because each of these could break
 // something: the encoding, yt-dlp's FROM:TO syntax, or escaping.
@@ -52,6 +54,7 @@ before(async () => {
   // are the formats that YouTube normally delivers.
   const make = (...args) => assert.equal(spawnSync(FFMPEG_PATH, ['-v', 'error', '-y', ...args]).status, 0);
   make('-f', 'lavfi', '-i', 'anoisesrc=d=8:c=pink', '-c:a', 'libopus', '-b:a', '128k', path.join(dir, 'audio.webm'));
+  make('-f', 'lavfi', '-i', 'sine=d=300', '-c:a', 'libopus', '-b:a', '64k', path.join(dir, 'long.webm'));
   make('-f', 'lavfi', '-i', 'testsrc=s=1280x720', '-frames:v', '1', path.join(dir, 'thumb.webp'));
   media = await listen(express().use(express.static(dir)));
   const from = `http://127.0.0.1:${media.address().port}`;
@@ -60,12 +63,12 @@ before(async () => {
   // purpose: a slash in the title, the SAME title twice, and an uploader and
   // artist that differ from the channel. The channel is the one that has to end up
   // in the tags.
-  for (const id of IDS.slice(0, 2)) {
+  for (const [id, sound, duration] of [[IDS[0], 'audio', 8], [IDS[1], 'audio', 8], [LONG, 'long', 300]]) {
     await writeFile(path.join(dir, `${id}.json`), JSON.stringify({
-      id, title: 'Same / Title', channel: CHANNEL, uploader: 'someone else', artist: 'A Musician',
+      id, duration, title: 'Same / Title', channel: CHANNEL, uploader: 'someone else', artist: 'A Musician',
       extractor: 'youtube', extractor_key: 'Youtube', webpage_url: `https://www.youtube.com/watch?v=${id}`,
       thumbnails: [{ url: `${from}/thumb.webp`, id: '0' }],
-      formats: [{ format_id: '251', url: `${from}/audio.webm`, ext: 'webm', acodec: 'opus', vcodec: 'none', protocol: 'http' }],
+      formats: [{ format_id: '251', url: `${from}/${sound}.webm`, ext: 'webm', acodec: 'opus', vcodec: 'none', protocol: 'http' }],
     }));
   }
   // A normal queue, except that the source is a prepared description instead of a
@@ -121,6 +124,23 @@ for (const quality of ['320', '192', '64']) {
     assert.equal(mp3.cover.readUInt16BE(0), 0xffd8, 'cover is a JPEG');
   });
 }
+
+// Once, the page kept saying "Downloading 100%" while a video of three hours was being
+// converted, because the news about converting was read from the wrong channel.
+test('converting is reported, with a percentage that only goes up', async () => {
+  const { id } = await (await post('/api/jobs', { ids: [LONG], quality: '320' })).json();
+  const events = await (await fetch(`${base}/api/jobs/${id}/events`)).text();
+  const news = [...events.matchAll(/^event: item\ndata: (.*)$/gm)].map(([, json]) => JSON.parse(json));
+  // Leave out repetitions, so that only the order of the stages remains.
+  const stages = news.map((item) => item.status).filter((status, i, all) => status !== all[i - 1]);
+  assert.deepEqual(stages.filter((status) => status !== 'queued'), ['downloading', 'converting', 'done']);
+
+  const steps = news.filter((item) => item.status === 'converting').map((item) => item.progress);
+  assert.deepEqual(steps, [...steps].sort((a, b) => a - b), 'only goes up');
+  assert.equal(steps[0], 0);
+  assert.equal(steps.at(-1), 1);
+  assert.ok(steps.some((step) => step > 0 && step < 1), `measured in between: ${steps}`);
+});
 
 // Three videos, of which one fails. The job has to finish anyway, with a ZIP of
 // the other two.

@@ -418,16 +418,18 @@ function showItem(el, state) {
   // Lets the style sheet react to the status, e.g. ".failed .sub" is red.
   el.className = state.status;
   bar.hidden = !['downloading', 'converting'].includes(state.status);
-  // A progress bar without a value shows an animation that means "busy". That
-  // suits converting, for which we get no percentage.
-  if (state.status === 'converting') bar.removeAttribute('value');
+  // A progress bar without a value shows an animation that means "busy". Use that for
+  // the parts of converting without a percentage: the very beginning (0), or all of it if
+  // the length of the video is unknown, and adding the tags at the end (1).
+  if (state.status === 'converting' && [0, 1].includes(state.progress)) bar.removeAttribute('value');
   else bar.value = state.progress;
   // A small table instead of a chain of ifs: pick the text that belongs to the
   // status.
   $('.sub', el).textContent = {
     queued: 'Waiting',
     downloading: state.progress ? `Downloading ${Math.round(state.progress * 100)}%` : 'Downloading',
-    converting: 'Converting and tagging',
+    converting: { 0: 'Converting', 1: 'Adding tags and cover' }[state.progress]
+      ?? `Converting ${Math.round(state.progress * 100)}%`,
     done: ['Ready', state.channel].filter(Boolean).join(' · '),
     failed: state.error,
   }[state.status];
