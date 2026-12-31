@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YouTube to MP3</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230b6b57'/><path d='M12 23V9l11-2v14' fill='none' stroke='white' stroke-width='2.5'/><circle cx='9.5' cy='23' r='3' fill='white'/><circle cx='20.5' cy='21' r='3' fill='white'/></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <div class="top">
+      <h1>YouTube to MP3</h1>
+      <button id="home" type="button">Home</button>
+    </div>
+
+    <form id="link-form">
+      <label for="url">Video or playlist link</label>
+      <div class="link-row">
+        <input id="url" name="url" type="text" inputmode="url" autocomplete="off" spellcheck="false"
+               placeholder="https://www.youtube.com/watch?v=…" required autofocus>
+        <button id="find" class="primary">Find</button>
+      </div>
+    </form>
+
+    <p id="message" role="status" hidden></p>
+
+    <section id="result" aria-labelledby="result-title" hidden>
+      <header>
+        <h2 id="result-title"></h2>
+        <p id="result-meta"></p>
+        <button id="switch-scope" type="button" class="link" hidden></button>
+      </header>
+
+      <fieldset id="quality">
+        <legend>MP3 quality</legend>
+        <div class="segments"></div>
+        <p id="quality-note"></p>
+      </fieldset>
+
+      <div class="actions">
+        <button id="download" type="button" class="primary"></button>
+        <button id="cancel" type="button" hidden>Cancel</button>
+        <a id="zip" class="button primary" hidden>Save all as ZIP</a>
+        <button id="retry" type="button" hidden></button>
+        <label id="select-all-label"><input id="select-all" type="checkbox" checked> Select all</label>
+      </div>
+
+      <ol id="items"></ol>
+    </section>
+  </main>
+
+  <div id="stopped" role="alert" hidden>
+    <h2>The app has stopped</h2>
+    <p>You can close this page. To use it again, open the app the way you did before.</p>
+  </div>
+
+  <template id="item-template">
+    <li>
+      <input type="checkbox" checked>
+      <img alt="" width="96" height="54" loading="lazy" referrerpolicy="no-referrer">
+      <div class="text">
+        <span class="title"></span>
+        <span class="sub"></span>
+        <progress max="1" value="0" hidden></progress>
+      </div>
+      <a class="button save" hidden>Save</a>
+    </li>
+  </template>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
