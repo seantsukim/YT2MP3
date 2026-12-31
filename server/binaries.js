@@ -1,12 +1,13 @@
-// Paths to the tools bundled inside this project. Nothing is read from the system PATH.
+// Where the bundled tools live. Everything is inside this project, in one
+// folder per system, so the same folder can move between computers.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ffmpegStatic from 'ffmpeg-static';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const VENDOR_DIR = path.join(ROOT, 'vendor');
-export const YTDLP_PATH = path.join(
-  VENDOR_DIR,
-  process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp',
-);
-export const FFMPEG_PATH = ffmpegStatic;
+export const RUNTIME_DIR = path.join(ROOT, 'runtime', `${process.platform}-${process.arch}`);
+
+const exe = process.platform === 'win32' ? '.exe' : '';
+export const YTDLP_PATH = path.join(RUNTIME_DIR, `yt-dlp${exe}`);
+// Its presence asks the next start for a newer yt-dlp.
+export const UPDATE_FLAG = path.join(RUNTIME_DIR, 'update-wanted');
+export const FFMPEG_PATH = path.join(RUNTIME_DIR, `ffmpeg${exe}`);

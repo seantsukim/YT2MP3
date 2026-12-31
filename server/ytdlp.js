@@ -1,9 +1,11 @@
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
+import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { FFMPEG_PATH, YTDLP_PATH } from './binaries.js';
+import { FFMPEG_PATH, UPDATE_FLAG, YTDLP_PATH } from './binaries.js';
 import { playlistUrl, videoUrl } from './links.js';
 
+const OUTDATED = 'YouTube changed something. Close the app and open it again to get the update.';
 export const MAX_PLAYLIST = 500;
 export const QUALITIES = ['320', '256', '192', '160', '128', '96', '64'];
 
@@ -52,14 +54,16 @@ function run(args, { signal, onLine } = {}) {
 
     child.on('error', (e) => {
       signal?.removeEventListener('abort', kill);
-      reject(new Error(`Could not start yt-dlp (${e.code}). Run "npm run update-ytdlp".`));
+      reject(new Error(`Could not start yt-dlp (${e.code}). Close the app and start it again.`));
     });
     child.on('close', (code) => {
       signal?.removeEventListener('abort', kill);
       if (signal?.aborted) return reject(new Error('Cancelled'));
       if (code === 0) return resolve(out);
       console.error(err.trim());
-      reject(new Error(friendlyError(err)));
+      const text = friendlyError(err);
+      if (text === OUTDATED) writeFile(UPDATE_FLAG, '').catch(() => {});
+      reject(new Error(text));
     });
   });
 }
@@ -76,7 +80,7 @@ export function friendlyError(stderr) {
     [/live event|premieres? in/i, 'This video hasn\'t started yet.'],
     [/video unavailable|not available|has been removed|terminated/i, 'This video is unavailable.'],
     [/tunnel connection failed|unable to connect to proxy|resolve|network is unreachable|timed out|connection refused/i, 'Couldn\'t reach YouTube. Check the network connection.'],
-    [/HTTP Error 403|requested format|unable to extract|signature|nsig/i, 'YouTube changed something. Run "npm run update-ytdlp" and try again.'],
+    [/HTTP Error 403|requested format|unable to extract|signature|nsig/i, OUTDATED],
   ];
   const hit = rules.find(([pattern]) => pattern.test(stderr));
   if (hit) return hit[1];

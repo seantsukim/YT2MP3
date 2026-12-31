@@ -1,0 +1,13 @@
+#!/bin/bash
+# Opens "Start on Mac.command" from the folder this app belongs to.
+contents="$(cd "$(dirname "$0")/.." && pwd)"
+folder="$(cd "$contents/../.." && pwd)"
+# When copied to the desktop, or when macOS runs a downloaded app from a
+# temporary place, the folder recorded by the first start is used instead.
+if [ ! -f "$folder/Start on Mac.command" ] && [ -f "$contents/Resources/folder.txt" ]; then
+  folder="$(cat "$contents/Resources/folder.txt")"
+fi
+if [ -f "$folder/Start on Mac.command" ]; then
+  exec open -a Terminal "$folder/Start on Mac.command"
+fi
+osascript -e 'display alert "YT2MP3 can’t find its folder" message "Open the YT2MP3 folder and double-click “Start on Mac.command” once. After that, this icon works."'

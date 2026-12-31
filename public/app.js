@@ -330,7 +330,19 @@ $('#home').addEventListener('click', () => {
 const pageId = Math.random().toString(36).slice(2);
 const presence = new EventSource(`/api/presence/${pageId}`);
 let launched = false;
-presence.addEventListener('ready', () => { launched = true; });
+presence.addEventListener('ready', () => {
+  launched = true;
+  if (document.hidden) tellVisibility();
+});
+function tellVisibility() {
+  if (!launched) return;
+  // A closing page also becomes hidden. The delay means it never gets to say so.
+  setTimeout(() => {
+    const state = document.hidden ? 'hidden' : 'visible';
+    fetch(`/api/presence/${pageId}/${state}`, { method: 'POST' }).catch(() => {});
+  }, 1000);
+}
+document.addEventListener('visibilitychange', tellVisibility);
 presence.onerror = async () => {
   if (!launched) return;
   // Make sure it's really gone, not a hiccup.

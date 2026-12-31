@@ -8,7 +8,7 @@ const page = () => Object.assign(new EventEmitter(), { set() {}, write() {}, end
 
 function setup() {
   const state = { stops: 0 };
-  state.presence = new Presence({ onEmpty: () => { state.stops++; }, closedMs: 40, droppedMs: 400 });
+  state.presence = new Presence({ onEmpty: () => { state.stops++; }, closedMs: 40, asleepMs: 400 });
   return state;
 }
 
@@ -29,15 +29,25 @@ test('stops soon after the last page closes, whichever signal comes first', asyn
   }
 });
 
-test('survives a reload, and waits longer for a page that just dropped', async () => {
+test('stops soon even when the goodbye is lost', async () => {
+  const s = setup();
+  const a = page();
+  s.presence.add('a', a);
+  a.emit('close');
+  await sleep(100);
+  assert.equal(s.stops, 1);
+  s.presence.close();
+});
+
+test('survives a reload, and waits longer for a background tab', async () => {
   const s = setup();
   const [a, b] = [page(), page()];
   s.presence.add('a', a);
-  s.presence.leave('a');
   a.emit('close');
   s.presence.add('b', b);
   await sleep(100);
   assert.equal(s.stops, 0, 'reloaded');
+  s.presence.setHidden('b', true);
   b.emit('close');
   await sleep(100);
   assert.equal(s.stops, 0, 'maybe asleep');

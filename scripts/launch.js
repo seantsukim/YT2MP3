@@ -1,5 +1,6 @@
-// What the double-click launchers run: installs what's missing, starts the
-// server, opens the browser, and ends when the page is closed.
+// What the double-click launchers run, using the Node they put in runtime/:
+// installs what's missing, starts the server, opens the browser, and ends when
+// the page is closed.
 // Only Node built-ins may be imported up here, because nothing is installed yet.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -34,17 +35,25 @@ async function isThisApp(port) {
   }
 }
 
-if (Number(process.versions.node.split('.')[0]) < 22) {
-  fail(`This needs Node.js 22 or newer, and you have ${process.version}. Get it from https://nodejs.org`);
-}
-
 if (!existsSync(path.join(ROOT, 'node_modules', '.package-lock.json'))) {
-  console.log('First run: downloading what the app needs. This can take a minute or two.');
-  const { status } = spawnSync('npm install --no-fund --no-audit', { cwd: ROOT, shell: true, stdio: 'inherit' });
+  // The npm that came with this Node, so nothing on the computer is needed.
+  const npm = path.join(
+    path.dirname(process.execPath),
+    process.platform === 'win32' ? '' : '../lib',
+    'node_modules/npm/bin/npm-cli.js',
+  );
+  const { status } = spawnSync(
+    process.execPath,
+    [npm, 'ci', '--omit=dev', '--ignore-scripts', '--no-fund', '--no-audit', '--no-update-notifier', '--loglevel=error'],
+    { cwd: ROOT, stdio: 'inherit' },
+  );
   if (status !== 0) fail('The setup didn\'t finish. Check your internet connection and try again.');
 }
 const setup = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'setup.js')], { stdio: 'inherit' });
 if (setup.status !== 0) fail('The setup didn\'t finish. Check your internet connection and try again.');
+
+const { makeShortcut } = await import('./shortcuts.js');
+await makeShortcut();
 
 const { start } = await import('../server/start.js');
 for (let port = FIRST_PORT; ; port++) {

@@ -23,8 +23,10 @@ export function createApp({ queue, presence = null, lookup = { fetchVideo, fetch
     if (presence) presence.add(req.params.id, res);
     else res.sendStatus(204);
   });
-  app.post('/api/presence/:id/leave', (req, res) => {
-    presence?.leave(req.params.id);
+  app.post('/api/presence/:id/:state', (req, res) => {
+    const { id, state } = req.params;
+    if (state === 'leave') presence?.leave(id);
+    else presence?.setHidden(id, state === 'hidden');
     res.sendStatus(204);
   });
 

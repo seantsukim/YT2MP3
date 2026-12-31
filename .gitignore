@@ -1,3 +1,6 @@
 node_modules/
-vendor/
+runtime/
 downloads/
+YT2MP3 shortcut.lnk
+YT2MP3.desktop
+YT2MP3.app/Contents/Resources/folder.txt
