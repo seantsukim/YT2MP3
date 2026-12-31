@@ -129,7 +129,7 @@ JSON files can't contain comments, so here is what `package.json` defines:
 ### Publishing a new version
 
 1. Change `version` in `package.json` and `package-lock.json`, and push that to `main`.
-2. Push a tag with the same number, such as `v1.1.0`.
+2. On GitHub, open **Actions → Build → Run workflow**, and run it on `main`. (Pushing a tag with the same number, such as `v1.1.0`, does the same.)
 
 GitHub then builds each package on its own kind of computer, starts it there, and publishes all six only if everything works. See `.github/workflows/build.yml`.
 
