@@ -1,6 +1,6 @@
 // launch.js: what a double-click on a launcher really runs. In order:
 //
-// 1. install the JavaScript libraries, if they aren't there yet;
+// 1. install the JavaScript libraries, if they are missing or outdated;
 // 2. get or update yt-dlp and ffmpeg (scripts/setup.js);
 // 3. make the desktop shortcut (scripts/shortcuts.js);
 // 4. start the server and open the browser.
@@ -8,23 +8,20 @@
 // After that the server keeps this process alive until the page is closed.
 //
 // How we get here: YT2MP3.exe or YT2MP3.app runs "Start on Windows.bat" or
-// scripts/launch.sh. Those download a private copy of Node into runtime/ if
-// needed, and use it to run this file. So the user doesn't need to have Node
-// installed.
+// scripts/launch.sh. Those download a private copy of Node into runtime/ if needed, and
+// use it to run this file. So the user doesn't need to have Node installed. In a
+// ready-made package everything is already there, and steps 1 and 2 have little to do.
 //
-// IMPORTANT: only modules that are built into Node ("node:...") may be imported at
-// the top of this file. On the first run nothing else has been installed yet, so
-// any other import would crash before step 1. That is why steps 3 and 4 use
+// IMPORTANT: until step 1 is done, only modules that are built into Node ("node:...") can
+// be used, and files of our own that use nothing else, such as binaries.js. Any other
+// import at the top would crash on the first start. That is why steps 3 and 4 use
 // import() further down.
 
+import { createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-// The project folder. This repeats a line of server/binaries.js to keep the first
-// steps free of anything but Node itself.
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+import { ROOT } from '../server/binaries.js';
 
 // Always this computer only. Someone who wants to share the app on a network has
 // to choose that deliberately, with HOST and `npm start`.
@@ -48,8 +45,12 @@ function fail(text) {
  *   start takes its first quoted argument as a window title.
  * - macOS: "open".
  * - Linux and others: "xdg-open".
+ *
+ * With YT2MP3_BROWSER=none nothing is opened. test/smoke.js uses that, as it plays the
+ * part of the browser itself.
  */
 function openBrowser(url) {
+  if (process.env.YT2MP3_BROWSER === 'none') return;
   const [command, args] = {
     win32: ['cmd', ['/c', 'start', '', url]],
     darwin: ['open', [url]],
@@ -78,9 +79,18 @@ async function isThisApp(port) {
   }
 }
 
-// STEP 1: libraries. npm writes this hidden file when it installs packages, so its
-// absence means that nothing has been installed yet.
-if (!existsSync(path.join(ROOT, 'node_modules', '.package-lock.json'))) {
+// STEP 1: libraries. After installing them, we store the fingerprint of
+// package-lock.json, which lists the exact version of every library. If it differs from
+// the present one, the app was updated and needs other libraries than the ones that are
+// here, so install again. Only checking whether node_modules exists isn't enough: the app
+// would then crash after an update that adds a library, and security fixes in libraries
+// would never arrive.
+const wantedLibraries = createHash('sha256')
+  .update(readFileSync(path.join(ROOT, 'package-lock.json')))
+  .digest('hex');
+const librariesRecord = path.join(ROOT, 'node_modules', '.installed-for');
+const installedLibraries = existsSync(librariesRecord) && readFileSync(librariesRecord, 'utf8');
+if (installedLibraries !== wantedLibraries) {
   // Run the npm that came with our private Node, straight from its JavaScript
   // file. Its location inside the Node folder differs between Windows and the
   // other systems.
@@ -93,11 +103,14 @@ if (!existsSync(path.join(ROOT, 'node_modules', '.package-lock.json'))) {
     process.execPath,
     // "ci" installs exactly the versions in package-lock.json, so every user gets
     // what was tested. "--ignore-scripts" keeps packages from running code while
-    // they install; ours don't need it. The rest just keeps the output short.
-    [npm, 'ci', '--omit=dev', '--ignore-scripts', '--no-fund', '--no-audit', '--no-update-notifier', '--loglevel=error'],
+    // they install; ours don't need it. The timeout (in milliseconds) replaces npm's
+    // own of five minutes for each file. The rest just keeps the output short.
+    [npm, 'ci', '--omit=dev', '--ignore-scripts', '--fetch-timeout=30000', '--no-fund', '--no-audit', '--no-update-notifier', '--loglevel=error'],
     { cwd: ROOT, stdio: 'inherit' },
   );
   if (status !== 0) fail('The setup didn\'t finish. Check your internet connection and try again.');
+  // Only now, so that an interrupted installation is done again.
+  writeFileSync(librariesRecord, wantedLibraries);
 }
 
 // STEP 2: tools. This runs as a separate process, because setup.js is also used by

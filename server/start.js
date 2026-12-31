@@ -8,13 +8,9 @@
 import { mkdir, readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { createApp } from './app.js';
-import { ROOT } from './binaries.js';
+import { DOWNLOADS_DIR } from './binaries.js';
 import { JobQueue } from './jobs.js';
 import { Presence } from './presence.js';
-
-// Temporary files go in downloads/<process ID>/<job ID>/. The level with the
-// process ID keeps two running copies of the app from deleting each other's files.
-const DOWNLOADS = path.join(ROOT, 'downloads');
 
 /**
  * Whether a process with this ID exists at the moment.
@@ -33,7 +29,10 @@ function isRunning(pid) {
 }
 
 /**
- * Clears what earlier runs left behind, for example after a crash or a power cut,
+ * Temporary files go in <DOWNLOADS_DIR>/<process ID>/<job ID>/. The level with the process
+ * ID keeps two running copies of the app from deleting each other's files.
+ *
+ * This clears what earlier runs left behind, for example after a crash or a power cut,
  * and returns the folder that this run should use.
  *
  * A folder is deleted if:
@@ -49,15 +48,15 @@ function isRunning(pid) {
  * @returns {Promise<string>}
  */
 async function prepareDownloads() {
-  await mkdir(DOWNLOADS, { recursive: true });
-  for (const name of await readdir(DOWNLOADS)) {
+  await mkdir(DOWNLOADS_DIR, { recursive: true });
+  for (const name of await readdir(DOWNLOADS_DIR)) {
     // Number() gives NaN for names that aren't numbers, and "!NaN" is true.
     const pid = Number(name);
     if (!pid || pid === process.pid || !isRunning(pid)) {
-      await rm(path.join(DOWNLOADS, name), { recursive: true, force: true });
+      await rm(path.join(DOWNLOADS_DIR, name), { recursive: true, force: true });
     }
   }
-  return path.join(DOWNLOADS, String(process.pid));
+  return path.join(DOWNLOADS_DIR, String(process.pid));
 }
 
 /**

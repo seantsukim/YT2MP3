@@ -10,11 +10,7 @@
 #
 # It has to work with bash 3.2, the old version that comes with macOS.
 #
-# TO UPDATE NODE: change the version, and replace the four checksums below with
-# those in https://nodejs.org/dist/VERSION/SHASUMS256.txt. Do the same in the .bat
-# file.
-
-NODE_VERSION=v24.24.0
+# The version of Node and the checksums are in scripts/node-version.txt.
 
 # Go to the project folder, wherever this was started from. All paths below are
 # relative to it. The quotes keep folder names with spaces in one piece.
@@ -30,35 +26,54 @@ stop() {
 }
 
 # Which Node does this computer need? "uname -s" is the system (macOS calls itself
-# Darwin) and "uname -m" the processor. Each line also has the SHA-256 checksum of
-# its download. The platform names are the same ones that Node uses, so that
-# server/binaries.js arrives at the same folder.
+# Darwin) and "uname -m" the processor. The names on the right are the ones that Node
+# itself uses, so that server/binaries.js arrives at the same folder.
 case "$(uname -s)-$(uname -m)" in
-  Linux-x86_64)               platform=linux-x64    sha=dde10a3a9dc4b3a942ecd0aef322dd9ed3ad869eebe7988cfba8101efd6ea937 ;;
-  Linux-aarch64|Linux-arm64)  platform=linux-arm64  sha=b6f6681e3560e4d61ffbcd6686e25640624276f4b6b28015647bbeee0fb9a5a8 ;;
-  Darwin-x86_64)              platform=darwin-x64   sha=584e8ea7a28ae61bd74d550c23883026b6febf7c0def35588a0ff62128875272 ;;
-  Darwin-arm64)               platform=darwin-arm64 sha=a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14 ;;
+  Linux-x86_64)               system=linux-x64 ;;
+  Linux-aarch64|Linux-arm64)  system=linux-arm64 ;;
+  Darwin-x86_64)              system=darwin-x64 ;;
+  Darwin-arm64)               system=darwin-arm64 ;;
   *) stop "Sorry, this app doesn't support $(uname -s) on $(uname -m)." ;;
 esac
 
-# Only download when there is no Node here yet. -x means "exists and can be run".
-home="runtime/$platform"
-if [ ! -x "$home/node/bin/node" ]; then
-  echo "First start: downloading what the app needs into this folder."
+# Look up a value in node-version.txt: print the second word of the line that starts with
+# the given name.
+lookup() {
+  awk -v name="$1" '$1 == name { print $2 }' scripts/node-version.txt
+}
+version="$(lookup version)"
+sha="$(lookup "$system")"
+# An empty value must never count as "nothing to compare with, so it's fine".
+if [ -z "$version" ] || [ -z "$sha" ]; then
+  stop "Some files of this app are missing. Download it again."
+fi
+
+# Only download if this version of Node isn't here yet. -x means "exists and can be run".
+# The version is part of the folder name, so when an update of the app asks for a newer
+# Node, it is fetched. scripts/setup.js then deletes the old one.
+home="runtime/$system"
+node="$home/node-$version"
+if [ ! -x "$node/bin/node" ]; then
+  echo "Downloading what the app needs into this folder."
   echo "This can take a minute or two."
   # Do everything in a temporary folder first. An interrupted download then never
   # looks like a finished one; the next start simply begins again.
-  tmp="$home/node-download"
+  # "$$" is the ID of this process, so that two launchers that were started together
+  # don't get in each other's way.
+  tmp="$home/node-download-$$"
   rm -rf "$tmp"
   mkdir -p "$tmp" || stop "Can't write to this folder. Move it somewhere you own, such as Documents."
-  url="https://nodejs.org/dist/$NODE_VERSION/node-$NODE_VERSION-$platform.tar.gz"
+  url="https://nodejs.org/dist/$version/node-$version-$system.tar.gz"
   # macOS always has curl; some Linux systems only have wget. The -f makes curl
   # treat an answer like "404" as a failure. The "|| stop" after "fi" applies to
   # whichever of the two was used.
+  #
+  # Neither waits forever: they give up after 20 seconds without a connection, or 30
+  # seconds in which (almost) nothing arrives. A slow but working connection is fine.
   if command -v curl >/dev/null; then
-    curl -fL --progress-bar -o "$tmp/node.tar.gz" "$url"
+    curl -fL --progress-bar --connect-timeout 20 --speed-limit 1000 --speed-time 30 -o "$tmp/node.tar.gz" "$url"
   else
-    wget -q -O "$tmp/node.tar.gz" "$url"
+    wget -q --tries=2 --connect-timeout=20 --read-timeout=30 -O "$tmp/node.tar.gz" "$url"
   fi || stop "The download failed. Check your internet connection and try again."
   # Calculate the checksum of what we received. The tool has another name on
   # macOS.
@@ -72,11 +87,11 @@ if [ ! -x "$home/node/bin/node" ]; then
   [ "${actual%% *}" = "$sha" ] || stop "The download was damaged. Try again."
   # Unpack it, then move it to its final place in one step.
   tar -xzf "$tmp/node.tar.gz" -C "$tmp" || stop "The download couldn't be unpacked. Is the disk full?"
-  rm -rf "$home/node"
-  mv "$tmp/node-$NODE_VERSION-$platform" "$home/node" || stop "The setup didn't finish. Try again."
+  rm -rf "$node"
+  mv "$tmp/node-$version-$system" "$node" || stop "The setup didn't finish. Try again."
   rm -rf "$tmp"
 fi
 
 # Start the app. This line only returns when the app has stopped. If that happened
 # because of a problem, keep the window open.
-"$home/node/bin/node" scripts/launch.js || stop "The app didn't start. The reason is above."
+"$node/bin/node" scripts/launch.js || stop "The app didn't start. The reason is above."

@@ -1,14 +1,49 @@
 #!/bin/bash
-# The program inside YT2MP3.app: opens "Start on Mac.command" in the Terminal.
+# The program inside YT2MP3.app: what runs when it is double-clicked.
 #
 # A macOS "app" is just a folder with a fixed layout. Info.plist describes it,
-# Resources holds the icon, and this script is what runs on a double-click. It
-# exists to give the app an icon; the real work is in scripts/launch.sh.
+# Resources holds the icon, and this script is the program. It works in two ways,
+# because there are two kinds of YT2MP3.app:
+#
+# - In the READY-MADE PACKAGE, the entire project is inside, in Resources/app. We start it
+#   directly, without a Terminal window.
+# - In the SOURCE folder, the app is only an icon next to the project's files. It opens
+#   "Start on Mac.command" in the Terminal, where the user can follow the downloads.
 
-# This script is in YT2MP3.app/Contents/MacOS. One level up is Contents; two more
-# levels up is the folder that contains the app, which is normally the project
-# folder.
+# This script is in YT2MP3.app/Contents/MacOS. One level up is Contents.
 contents="$(cd "$(dirname "$0")/.." && pwd)"
+
+# ---------- ready-made package ----------
+
+if [ -f "$contents/Resources/app/packaged.json" ]; then
+  app="$contents/Resources/app"
+  # The version is in the folder name, so let the shell fill it in. There is exactly one.
+  node=("$app"/runtime/darwin-*/node-v*/bin/node)
+
+  # Without a window, messages would be lost, so keep those of the last start in the place
+  # where macOS programs keep their logs. The Console app can show them.
+  log="$HOME/Library/Logs/YT2MP3.log"
+  mkdir -p "$HOME/Library/Logs"
+
+  # The part in brackets runs in the background ("&"), so this script can end right away.
+  # That matters: as long as an app is running, macOS answers a second double-click by
+  # bringing it to the front, and we have no window to show. Now each double-click runs
+  # this script again. scripts/launch.js then notices that the server is already running,
+  # and opens the page.
+  #
+  # "trap '' HUP" lets it live on after this script is gone. If it ends with an error,
+  # show a message box.
+  (
+    trap '' HUP
+    "${node[0]}" "$app/scripts/launch.js" ||
+      osascript -e 'display alert "YT2MP3 couldn’t start" message "Try again. If it keeps happening, the reason is in the file YT2MP3.log, in the Logs folder of your Library."'
+  ) >"$log" 2>&1 </dev/null &
+  exit 0
+fi
+
+# ---------- source folder ----------
+
+# Two more levels up is the folder that contains the app, normally the project folder.
 folder="$(cd "$contents/../.." && pwd)"
 # But the app may be somewhere else, in two cases: the user copied it to the
 # desktop, or it was downloaded, and macOS runs it from a temporary place as a

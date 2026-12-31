@@ -26,6 +26,7 @@ import express from 'express';
 import path from 'node:path';
 import { ZipFile } from 'yazl';
 import { ROOT } from './binaries.js';
+import { guard } from './guard.js';
 import { publicItem } from './jobs.js';
 import { isVideoId, parseLink } from './links.js';
 import { MAX_PLAYLIST, QUALITIES, fetchPlaylist, fetchVideo } from './ytdlp.js';
@@ -52,8 +53,11 @@ export function createApp({ queue, presence = null, lookup = { fetchVideo, fetch
   const app = express();
   // Don't announce in every answer which software is used.
   app.disable('x-powered-by');
-  // MIDDLEWARE runs before the routes, in the order given here. This one turns
-  // JSON request bodies into req.body. The size limit leaves ample room for 500
+  // MIDDLEWARE runs before the routes, in the order given here. First of all, refuse
+  // requests that other websites try to send us. guard.js explains the attacks that this
+  // prevents. It has to stay the first, so that nothing can be reached without it.
+  app.use(guard);
+  // Turn JSON request bodies into req.body. The size limit leaves ample room for 500
   // video IDs and refuses anything absurd.
   app.use(express.json({ limit: '64kb' }));
   // Serve the files in public/ as they are: index.html, app.js and style.css.

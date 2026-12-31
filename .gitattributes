@@ -6,6 +6,10 @@
 * text=auto
 # Windows can misread batch files that don't have CR LF.
 *.bat text eol=crlf
+# Its checksum decides whether libraries are installed again, so it must not vary.
+package-lock.json text eol=lf
+# The launchers read this with simple tools, which would keep a CR as part of a value.
+scripts/node-version.txt text eol=lf
 # Shell scripts fail with confusing errors if they contain CR.
 *.command text eol=lf
 *.sh text eol=lf

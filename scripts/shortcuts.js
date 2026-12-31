@@ -9,11 +9,14 @@
 //   Windows   "YT2MP3 shortcut.lnk"
 //   Linux     "YT2MP3.desktop"
 //   macOS     folder.txt inside YT2MP3.app, so that a copy of the app can find us
+//
+// The ready-made package for macOS needs none of this. It is one self-contained app that
+// can be moved anywhere, and writing inside it would break its signature.
 
 import { spawnSync } from 'node:child_process';
 import { chmod, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { ROOT, RUNTIME_DIR } from '../server/binaries.js';
+import { PACKAGED, ROOT, STATE_DIR } from '../server/binaries.js';
 
 /**
  * Full path of a picture in assets/. Windows needs .ico; Linux uses .png.
@@ -116,7 +119,8 @@ async function linux() {
  * but doesn't keep the app from starting.
  */
 export async function makeShortcut() {
-  const record = path.join(RUNTIME_DIR, 'shortcut-made-for.txt');
+  if (PACKAGED && process.platform === 'darwin') return;
+  const record = path.join(STATE_DIR, 'shortcut-made-for.txt');
   try {
     if (await readFile(record, 'utf8').catch(() => '') === ROOT) return;
     // Pick the function for this system from a small table; anything unknown is

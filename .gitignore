@@ -7,6 +7,8 @@ node_modules/
 runtime/
 # Temporary files of running jobs; see server/start.js.
 downloads/
+# Ready-made packages; see scripts/package.js.
+dist/
 # Shortcuts, which contain paths of this computer; see scripts/shortcuts.js.
 YT2MP3 shortcut.lnk
 YT2MP3.desktop
