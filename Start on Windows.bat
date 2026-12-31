@@ -23,10 +23,17 @@ setlocal
 title YT2MP3
 cd /d "%~dp0"
 
+rem Use the full paths of Windows' own tools. Other programs, such as Git, may have
+rem installed tools with the same names that work differently.
+set "SYS=%SystemRoot%\System32"
+
 rem Which Node does this computer need? Assume a normal 64-bit processor, unless
-rem Windows says that it is an ARM one.
+rem Windows says that it is an ARM one. Ask the registry, and not the variable
+rem PROCESSOR_ARCHITECTURE: on ARM computers, Windows pretends to x64 programs such as
+rem YT2MP3.exe, and to everything they start, that the processor is x64 as well.
 set "ARCH=x64"
-if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "ARCH=arm64"
+"%SYS%\reg.exe" query "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment" /v PROCESSOR_ARCHITECTURE | "%SYS%\findstr.exe" /i "ARM64" >nul
+if not errorlevel 1 set "ARCH=arm64"
 
 rem Look up two values in node-version.txt. 'for /f' goes through the lines of a file and
 rem puts the first two words of each in the variables a and b. 'eol' is the character
@@ -40,14 +47,10 @@ rem An empty value must never count as 'nothing to compare with, so it is fine'.
 if not defined NODE_VERSION goto incomplete
 if not defined SHA goto incomplete
 
-rem Use the full paths of Windows' own tools. Other programs, such as Git, may have
-rem installed tools with the same names that work differently.
-rem
 rem HOME_DIR has to match RUNTIME_DIR in server/binaries.js. The version is part of the
 rem name of NODE_DIR, so when an update of the app asks for a newer Node, it is fetched.
 rem scripts\setup.js then deletes the old one. RANDOM keeps two launchers that were
 rem started together out of each other's way.
-set "SYS=%SystemRoot%\System32"
 set "HOME_DIR=runtime\win32-%ARCH%"
 set "NODE_DIR=%HOME_DIR%\node-%NODE_VERSION%"
 set "TMP_DIR=%HOME_DIR%\node-download-%RANDOM%"
