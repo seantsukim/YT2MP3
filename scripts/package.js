@@ -34,6 +34,7 @@ import { createWriteStream, readFileSync } from 'node:fs';
 import { chmod, copyFile, cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { ZipFile } from 'yazl';
 import { ROOT, SYSTEM } from '../server/binaries.js';
 import {
@@ -69,6 +70,33 @@ function command(program, args, options = {}) {
 }
 
 /**
+ * Tries a download up to three times, with a pause in between.
+ *
+ * A release is only published if the packages for all systems could be built, so without
+ * this, one connection that fails for a moment would stop the whole release. The app itself
+ * doesn't do this when it starts (see setup.js), because there a user is waiting.
+ *
+ * A wrong checksum is tried again as well. That is safe: each attempt is checked, so this
+ * can never let a wrong file through.
+ *
+ * @template T
+ * @param {() => Promise<T>} download
+ * @returns {Promise<T>} The result of the first attempt that works.
+ * @throws {Error} The error of the last attempt.
+ */
+async function retry(download) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await download();
+    } catch (err) {
+      if (attempt === 3) throw err;
+      console.log(`Trying again after: ${err.cause?.message ?? err.message}`);
+      await sleep(attempt * 5000);
+    }
+  }
+}
+
+/**
  * The tar that this computer should use. On Windows, name the one that belongs to Windows
  * itself: it can also open ZIP files, unlike the one that Git installs.
  */
@@ -81,7 +109,7 @@ const TAR = process.platform === 'win32'
  * documentation take up a lot of space, and a package never installs libraries.
  */
 async function addNode(system, runtime, licenses) {
-  const { name, type, data } = await downloadNode(system);
+  const { name, type, data } = await retry(() => downloadNode(system));
   const tmp = path.join(DIST, `node-${system}`);
   await mkdir(tmp, { recursive: true });
   const archive = path.join(tmp, `node.${type}`);
@@ -103,9 +131,9 @@ async function addNode(system, runtime, licenses) {
  * licence texts that have to come with it. */
 async function addFfmpeg(system, runtime, licenses) {
   const exe = system.startsWith('win32') ? '.exe' : '';
-  await install(path.join(runtime, `ffmpeg${exe}`), await downloadFfmpeg(system));
+  await install(path.join(runtime, `ffmpeg${exe}`), await retry(() => downloadFfmpeg(system)));
   await writeFile(path.join(runtime, 'ffmpeg-version.txt'), ffmpegVersion(system));
-  const { licence, readme } = await downloadFfmpegNotices(system);
+  const { licence, readme } = await retry(() => downloadFfmpegNotices(system));
   await writeFile(path.join(licenses, 'ffmpeg-LICENSE.txt'), licence);
   await writeFile(path.join(licenses, 'ffmpeg-README.txt'), readme);
 }
@@ -114,7 +142,7 @@ async function addFfmpeg(system, runtime, licenses) {
 async function addYtdlp(system, runtime) {
   const exe = system.startsWith('win32') ? '.exe' : '';
   const asset = ytdlpAsset(system);
-  const program = await downloadYtdlp(asset, await latestYtdlpSha(asset));
+  const program = await retry(async () => downloadYtdlp(asset, await latestYtdlpSha(asset)));
   await install(path.join(runtime, `yt-dlp${exe}`), program);
 }
 
