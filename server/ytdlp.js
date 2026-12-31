@@ -210,16 +210,15 @@ export function friendlyError(stderr) {
     [/playlist does not exist|playlist type is unviewable/i, 'This playlist is private or doesn\'t exist.'],
     [/not (made this video )?available in your country/i, 'This video is blocked in your country.'],
     [/live event|premieres? in/i, 'This video hasn\'t started yet.'],
+    // Has to come before the next line. The full text is "Requested format is not
+    // available", which "not available" would match as well, but it means that
+    // yt-dlp is outdated, not that the video is gone.
+    [/requested format/i, OUTDATED],
     [/video unavailable|not available|has been removed|terminated/i, 'This video is unavailable.'],
     // The network between us and YouTube: a proxy, DNS, or no connection at all.
     [/tunnel connection failed|unable to connect to proxy|resolve|network is unreachable|timed out|connection refused/i, 'Couldn\'t reach YouTube. Check the network connection.'],
     // Signs that YouTube changed its site and yt-dlp needs an update.
-    //
-    // KNOWN ISSUE: "Requested format is not available" belongs here, but it never
-    // gets this far. The pattern /not available/ above matches it first, so the
-    // user is told that the video is unavailable. Moving "requested format" above
-    // that line fixes it.
-    [/HTTP Error 403|requested format|unable to extract|signature|nsig/i, OUTDATED],
+    [/HTTP Error 403|unable to extract|signature|nsig/i, OUTDATED],
   ];
   // find() returns the first pair whose pattern matches. "[pattern]" picks out the
   // first element of each pair.
@@ -286,25 +285,40 @@ export async function fetchVideo(id, signal) {
  * @param {string} id A valid playlist ID.
  * @param {AbortSignal} [signal] Cancels the lookup. app.js doesn't use it at
  *   present.
- * @returns {Promise<object>} title; items (see toItem); unavailable, the number of
- *   private or deleted videos left out; and truncated, true when the playlist is
- *   longer than MAX_PLAYLIST.
+ * @returns {Promise<object>} See playlistInfo below.
  */
 export async function fetchPlaylist(id, signal) {
   // "Flat" mode reads only the list itself and does not open every video in it.
   // For a playlist of 200 videos, that is a handful of requests instead of
   // hundreds.
-  const info = JSON.parse(await run(
+  return playlistInfo(JSON.parse(await run(
     ['-J', '--flat-playlist', '--yes-playlist', '--playlist-end', String(MAX_PLAYLIST), '--', playlistUrl(id)],
     { signal },
-  ));
+  )));
+}
+
+/**
+ * Turns yt-dlp's description of a playlist into what the page needs. It is separate
+ * from fetchPlaylist so that it can be tested without YouTube.
+ *
+ * @param {object} info The JSON document printed by yt-dlp.
+ * @returns {object} title; items (see toItem), each video once; unavailable, the
+ *   number of private or deleted videos left out; and truncated, true when the
+ *   playlist is longer than MAX_PLAYLIST.
+ */
+export function playlistInfo(info) {
   // Be defensive: the list can be absent, and single entries can be null.
   const entries = info.entries ?? [];
   const usable = entries.filter((e) => e?.id && e.title && !HIDDEN.test(e.title));
+  // A playlist can contain the same video more than once, but it only needs to be
+  // downloaded once. The page also matches its rows to the server's items by
+  // position, so both must work with the same list, without duplicates. A Map
+  // holds each ID once and keeps the order in which the IDs first appeared.
+  const unique = [...new Map(usable.map((e) => [e.id, e])).values()];
   return {
     type: 'playlist',
     title: info.title || 'Playlist',
-    items: usable.map(toItem),
+    items: unique.map(toItem),
     unavailable: entries.length - usable.length,
     // playlist_count is the full length according to YouTube, when it is known.
     truncated: (info.playlist_count ?? 0) > entries.length,

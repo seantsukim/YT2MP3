@@ -155,14 +155,10 @@ export function createApp({ queue, presence = null, lookup = { fetchVideo, fetch
     if (!QUALITIES.includes(quality)) {
       return res.status(400).json({ error: `Quality must be one of ${QUALITIES.join(', ')}.` });
     }
-    // new Set() removes duplicate IDs: a playlist can contain the same video
-    // twice. 201 means "created".
-    //
-    // KNOWN ISSUE: the page matches its rows to our items by POSITION (see
-    // follow() in public/app.js). When a duplicate is dropped here, every item
-    // after it moves up one place, and the page shows progress on the wrong rows.
-    // The files themselves are correct. The fix is to drop duplicates in the page
-    // as well, before it sends the list.
+    // new Set() removes duplicate IDs. Our own page never sends any, because
+    // playlistInfo() in ytdlp.js has already dropped them; this covers other
+    // clients. The order must stay the same: the page matches its rows to our items
+    // by position (see follow() in public/app.js). 201 means "created".
     const job = await queue.create({ ids: [...new Set(ids)], quality, title });
     res.status(201).json({ id: job.id });
   });

@@ -100,8 +100,6 @@ JSON files can't contain comments, so here is what `package.json` defines:
 
 `"type": "module"` makes Node treat every `.js` file as an ES module (`import` instead of `require`).
 
-Two known issues are marked `KNOWN ISSUE` in the code, each with its cause and a suggested fix.
-
 ## Tests
 
 ```bash

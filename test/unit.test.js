@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { safeName, uniqueName } from '../server/jobs.js';
 import { parseLink } from '../server/links.js';
-import { friendlyError } from '../server/ytdlp.js';
+import { friendlyError, playlistInfo } from '../server/ytdlp.js';
 
 // Every shape of link that people paste, with the [video, playlist] we expect to
 // find.
@@ -61,5 +61,23 @@ test('file names are safe and unique', () => {
 test('errors are readable', () => {
   assert.match(friendlyError('ERROR: [youtube] x: Sign in to confirm you’re not a bot.'), /isn't a bot/);
   assert.match(friendlyError('ERROR: [youtube] x: Private video. Sign in'), /private/);
+  // Regression: this used to be reported as "This video is unavailable".
+  assert.match(friendlyError('ERROR: [youtube] x: Requested format is not available. Use --list-formats'), /get the update/);
+  assert.match(friendlyError('ERROR: [youtube] x: This video is not available'), /unavailable/);
   assert.equal(friendlyError('ERROR: odd thing'), 'odd thing');
+});
+
+// Regression: a video that is in a playlist twice used to make the page show progress
+// on the wrong rows. Each one is listed once, in its first position, and duplicates
+// must not be counted as unavailable.
+test('playlists list each video once and skip hidden ones', () => {
+  const video = (id) => ({ id, title: `Title ${id}` });
+  const list = playlistInfo({
+    title: 'List',
+    playlist_count: 6,
+    entries: [video('a'), video('b'), video('a'), { id: 'x', title: '[Private video]' }, null, video('c')],
+  });
+  assert.deepEqual(list.items.map((item) => item.id), ['a', 'b', 'c']);
+  assert.equal(list.unavailable, 2);
+  assert.equal(list.truncated, false);
 });
