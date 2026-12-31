@@ -145,3 +145,9 @@ try {
   console.error(`Setup failed: ${reason(err)}`);
   process.exit(1);
 }
+
+// Normally the program ends here by itself. But after a download was given up, its
+// connection can linger for minutes and keep this process alive, and the launcher is
+// waiting for it. So if we are still here in half a second, stop anyway. unref() means
+// that this timer isn't itself a reason to stay.
+setTimeout(() => process.exit(0), 500).unref();

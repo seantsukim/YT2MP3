@@ -31,7 +31,7 @@
 
 import { spawnSync } from 'node:child_process';
 import { createWriteStream, readFileSync } from 'node:fs';
-import { chmod, copyFile, cp, mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { ZipFile } from 'yazl';
@@ -170,6 +170,10 @@ async function build(system) {
     await cp(path.join(ROOT, 'YT2MP3.app'), bundle, {
       recursive: true, filter: (source) => path.basename(source) !== 'folder.txt',
     });
+    // Fill in the version that Finder shows. It is "1.0" in the source version of the app.
+    const plist = path.join(bundle, 'Contents', 'Info.plist');
+    const text = await readFile(plist, 'utf8');
+    await writeFile(plist, text.replace('<string>1.0</string>', `<string>${version}</string>`));
   }
 
   for (const name of [...COMMON_FILES, ...EXTRA_FILES[platform]]) {

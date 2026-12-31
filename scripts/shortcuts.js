@@ -82,10 +82,12 @@ export function desktopEntry(root) {
   // 2. double every backslash, because the text value treats them as special as
   //    well;
   // 3. double every %, which otherwise introduces a code such as %f.
-  const start = path.join(root, 'start-linux.sh')
+  //
+  // path.posix always uses forward slashes, so the test gives the same result on Windows.
+  const start = path.posix.join(root, 'start-linux.sh')
     .replace(/["`$\\]/g, '\\$&').replace(/\\/g, '\\\\').replace(/%/g, '%%');
   // The icon isn't a command, so only the second rule applies.
-  const image = path.join(root, 'assets', 'icon.png').replace(/\\/g, '\\\\');
+  const image = path.posix.join(root, 'assets', 'icon.png').replace(/\\/g, '\\\\');
   // Terminal=true shows a window with messages; closing that window stops the app.
   return `[Desktop Entry]
 Type=Application

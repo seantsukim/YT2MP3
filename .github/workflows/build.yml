@@ -60,6 +60,15 @@ jobs:
       # comes first, when nothing has been installed yet, so it tests the first start.
       - name: Start the source version
         run: node test/smoke.js .
+      # An installation from before an update: Node in a folder of another name, and records
+      # that mention other versions of ffmpeg and the libraries. All three have to be
+      # replaced. smoke.js also checks that only one Node is left.
+      - name: Update an old installation
+        run: |
+          mv runtime/*/node-v* "$(echo runtime/*)/node-v1.0.0"
+          echo outdated | tee runtime/*/ffmpeg-version.txt node_modules/.installed-for
+          node test/smoke.js .
+          ! grep outdated runtime/*/ffmpeg-version.txt node_modules/.installed-for
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24.24.0
